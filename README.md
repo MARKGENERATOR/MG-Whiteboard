@@ -89,4 +89,4 @@ python3 smoke/verify_pe.py target/x86_64-pc-windows-gnu/release/mg-whiteboard.ex
 
 ## Разработчик
 
-PLAV
+MARK GENERATOR
