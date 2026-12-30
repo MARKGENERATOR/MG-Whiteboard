@@ -1,0 +1,2 @@
+Supplementary project license text obtained from: https://github.com/DoumanAsh/clipboard-win/tree/f5c82a7986ab40b61fc11969cdc10a243e73c175
+Registry package: https://crates.io/crates/clipboard-win/5.5.1

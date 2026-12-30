@@ -1,0 +1,45 @@
+# Rust build output
+/target/
+/smoke/target/
+/toolchain/
+/.license-audit/
+/dist/
+/export/
+/exports/
+/output/
+/deliver/
+/build-deliver*/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.o
+*.rlib
+*.rmeta
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+
+# Local whiteboard projects / generated artwork
+*.mgwb
+*.pdf
+*.log
+*.tmp
+
+# Local configuration, editor and credentials
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+/.aws/
+/.codex/
+/.agents/
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
