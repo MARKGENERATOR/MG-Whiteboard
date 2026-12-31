@@ -1,0 +1,4 @@
+symphonia-metadata v0.5.5
+Copyright (c) The Project Symphonia Developers.
+Unmodified covered Source Code Form: https://crates.io/api/v1/crates/symphonia-metadata/0.5.5/download
+License: Mozilla Public License 2.0 (see attached text).
