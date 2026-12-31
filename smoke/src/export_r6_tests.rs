@@ -1,4 +1,4 @@
-use crate::{model::*,render::Renderer,export::Export,ui::{set_theme,canvas_color,palette}};
+use crate::{model::*,render::Renderer,export::{Export,PDF_FORMAT},ui::{set_theme,canvas_color,palette}};
 use egui::{Context,Color32};
 
 fn drawing()->Item{Item{kind:"Rectangle".into(),x:0.,y:0.,w:180.,h:80.,color:"#151b2a".into(),fill_color:Some("#151b2a".into()),..Default::default()}}
@@ -25,7 +25,7 @@ fn drawing()->Item{Item{kind:"Rectangle".into(),x:0.,y:0.,w:180.,h:80.,color:"#1
 
 #[test]fn r6_dark_pdf_draws_full_background_grid_and_adapted_vector_ink(){
  let mut r=Renderer::new();let i=drawing();let ctx=Context::default();set_theme(&ctx,true);
- let dark=Export{fmt:5,sheet:4,dpi:600,dark:true,..Default::default()};
+ let dark=Export{fmt:PDF_FORMAT,sheet:4,dpi:600,dark:true,..Default::default()};
  let bytes=dark.generate(&mut r,std::slice::from_ref(&i),Some(20.)).unwrap();
  let s=String::from_utf8_lossy(&bytes);let [red,green,blue,_]=canvas_color(&ctx,Color32::from_rgb(21,27,42)).to_array();
  let fill=format!("{:.6} {:.6} {:.6} rg",red as f32/255.,green as f32/255.,blue as f32/255.);

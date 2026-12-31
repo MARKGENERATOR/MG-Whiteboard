@@ -192,5 +192,5 @@ fn blend_pixel(bytes:&mut[u8],at:usize,color:[u8;4],coverage:u8){
 fn paint(c:[u8;4])->Paint<'static>{let mut p=Paint::default();p.set_color_rgba8(c[0],c[1],c[2],c[3]);p}
 pub fn poly_path(points:&[P],close:bool)->Option<Path>{let first=points.first()?;let mut b=PathBuilder::new();b.move_to(first.x,first.y);for p in &points[1..]{b.line_to(p.x,p.y)}if points.len()==1{b.line_to(first.x+0.001,first.y)}if close{b.close()}b.finish()}
 pub fn smooth_path(points:&[P],close:bool)->Option<Path>{let first=*points.first()?;let mut b=PathBuilder::new();b.move_to(first.x,first.y);let segments=smooth_segments(points);if segments.is_empty(){b.line_to(first.x+0.001,first.y)}else{for s in segments{b.cubic_to(s.c1.x,s.c1.y,s.c2.x,s.c2.y,s.b.x,s.b.y)}}if close{b.close()}b.finish()}
-pub fn pen_path(points:&[P],radius:f32,close:bool)->Option<Path>{smooth_path(&filtered_points(points,radius),close)}
+pub fn pen_path(points:&[P],radius:f32,close:bool)->Option<Path>{if radius==0.{poly_path(points,close)}else{smooth_path(&filtered_points(points,radius),close)}}
 fn stroke_line(pix:&mut Pixmap,a:P,b:P,c:[u8;4],w:f32,ts:Transform){if let Some(path)=poly_path(&[a,b],false){let stroke=Stroke{width:w.max(0.1),line_cap:LineCap::Round,line_join:LineJoin::Round,..Default::default()};pix.stroke_path(&path,&paint(c),&stroke,ts,None)}}

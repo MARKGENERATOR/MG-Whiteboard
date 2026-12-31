@@ -1,0 +1,4 @@
+# Bundled third-party notices: documentation, not application languages.
+THIRD_PARTY_LICENSES/** linguist-vendored=true linguist-documentation=true
+release-notices/** linguist-vendored=true linguist-documentation=true
+radio-notices/** linguist-vendored=true linguist-documentation=true

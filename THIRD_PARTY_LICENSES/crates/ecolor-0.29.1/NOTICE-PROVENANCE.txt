@@ -1,2 +1,0 @@
-Supplementary project license text obtained from: https://github.com/emilk/egui/tree/fe368bacc4a15697e347607e73a56c0299b3d42d
-Registry package: https://crates.io/crates/ecolor/0.29.1

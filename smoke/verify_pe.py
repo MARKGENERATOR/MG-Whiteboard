@@ -138,7 +138,7 @@ def verify_version(raw: bytes, expected: tuple[int, int, int, int]) -> None:
     checked(values[8:10] == (0x40004, 1), "Expected Windows NT application")
     strings = children["StringFileInfo"][1]["040904B0"][1]
     text_version = ".".join(map(str, expected))
-    expected_strings = dict(CompanyName="PLAV", ProductName="MG Whiteboard",
+    expected_strings = dict(CompanyName="MARK GENERATOR", ProductName="MG Whiteboard",
                             FileDescription="MG Whiteboard", FileVersion=text_version,
                             ProductVersion=text_version)
     for key, value in expected_strings.items():
@@ -203,7 +203,7 @@ def main() -> None:
     parser.add_argument("executable", type=Path)
     parser.add_argument("--ico", type=Path,
                         default=Path(__file__).resolve().parent.parent / "assets" / "app.ico")
-    parser.add_argument("--version", default="1.12.26.0")
+    parser.add_argument("--version", default="2.1.27.21")
     args = parser.parse_args()
     version = tuple(map(int, args.version.split(".")))
     checked(len(version) == 4 and all(0 <= v <= 65535 for v in version), "Invalid version argument")

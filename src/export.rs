@@ -1,9 +1,10 @@
 use std::fmt::Write as FmtWrite;
 use crate::{model::*,render::{Renderer,pen_path,poly_path},ui::{palette,canvas_color,set_theme}};
-use std::io::{Cursor,Write,Seek,SeekFrom};
-use image::{DynamicImage,ImageFormat,RgbaImage};
+use std::io::{Cursor,Write};
+use image::{DynamicImage,RgbaImage};
 use tiny_skia::{Path,PathBuilder,PathSegment,Rect};
-pub const FORMATS:[&str;6]=["PNG","JPG","WebP","BMP","TIFF","PDF"];
+pub const FORMATS:[&str;3]=["PNG","JPG","PDF"];
+pub const PNG_FORMAT:usize=0;pub const JPG_FORMAT:usize=1;pub const PDF_FORMAT:usize=2;
 pub const PRESETS:[&str;12]=["HD","Full HD","2K","4K","8K","Для почты","A0","A1","A2","A3","A4","A5"];
 pub const SHEETS:[&str;8]=["A0","A1","A2","A3","A4","A5","Letter","Legal"];
 pub const ORIENT:[&str;3]=["Авто","Книжная","Альбомная"];
@@ -22,13 +23,14 @@ impl Export{
  let (long,short)=match self.preset{0=>(1280,720),1|5=>(1920,1080),2=>(2560,1440),3=>(3840,2160),4=>(7680,4320),_=>(1920,1080)};if self.landscape(b){(long,short)}else{(short,long)}}
  pub fn paper(&self,b:B)->(f32,f32){self.paper_for(self.sheet,b)}
  pub fn generate(&self,renderer:&mut Renderer,items:&[Item],grid:Option<f32>)->Result<Vec<u8>,String>{
+  if self.fmt>=FORMATS.len(){return Err("Неподдерживаемый формат экспорта".into())}
   let b=Self::rect(items).ok_or("Доска пуста")?;
   if ![b.l,b.r,b.t,b.b,b.w(),b.h()].iter().all(|x|x.is_finite())||b.w()<=0.||b.h()<=0.{return Err("Недопустимые границы рисунка".into())}
   let theme=ExportPalette::new(self.dark);
   // Transform a temporary copy only: serialized drawing colors and image bytes remain unchanged.
   let adjusted=self.dark.then(|| items.iter().map(|i|theme.adapt(i)).collect::<Vec<_>>());
   let items=adjusted.as_deref().unwrap_or(items);
-  if self.fmt==5{return self.pdf(renderer,items,b,grid,&theme)}
+  if self.fmt==PDF_FORMAT{return self.pdf(renderer,items,b,grid,&theme)}
   let(w,h)=self.dimensions(b);encode(renderer,items,b,w,h,self.dpi,self.fmt,self.quality,grid,&theme)
  }
  fn pdf(&self,renderer:&mut Renderer,items:&[Item],b:B,grid:Option<f32>,theme:&ExportPalette)->Result<Vec<u8>,String>{
@@ -84,53 +86,38 @@ impl ExportPalette{
 }
 fn check_image(w:u32,h:u32,fmt:usize)->Result<(),String>{
  if w==0||h==0{return Err("Недопустимые размеры изображения".into())}
- let codec_limit=match fmt{1=>65535,2=>16383,_=>u32::MAX};
+ let codec_limit=match fmt{JPG_FORMAT=>65535,PNG_FORMAT=>u32::MAX,_=>return Err("Неподдерживаемый формат экспорта".into())};
  if w>codec_limit||h>codec_limit{return Err(format!("{}: размер {w} × {h} px превышает ограничение формата {codec_limit} px на сторону. Выберите меньший формат или DPI.",FORMATS.get(fmt).unwrap_or(&"Изображение")))}
- let limit=if fmt==0{MAX_STREAM_PIXELS}else if fmt==4{64_000_000}else{MAX_RASTER_PIXELS};if w as u64*h as u64>limit{return Err(format!("Размер {w} × {h} px превышает безопасный предел {} Мп. Выберите меньший формат или DPI.",limit/1_000_000))}
+ let limit=if fmt==PNG_FORMAT{MAX_STREAM_PIXELS}else{MAX_RASTER_PIXELS};if w as u64*h as u64>limit{return Err(format!("Размер {w} × {h} px превышает безопасный предел {} Мп. Выберите меньший формат или DPI.",limit/1_000_000))}
  Ok(())
 }
 fn encode(renderer:&mut Renderer,items:&[Item],b:B,w:u32,h:u32,dpi:u32,fmt:usize,quality:u8,grid:Option<f32>,theme:&ExportPalette)->Result<Vec<u8>,String>{
  check_image(w,h,fmt)?;let s=(w as f32/b.w()).min(h as f32/b.h());let off=P::new((w as f32-b.w()*s)/2.-b.l*s,(h as f32-b.h()*s)/2.-b.t*s);
  if items.iter().any(|i|i.kind=="Text"&&i.size*s>1500.){return Err("Размер растрового текста превышает предел глифа (1500 px). Выберите меньший размер изображения.".into())}
  let grid=grid.filter(|v|v.is_finite()&&*v>0.).map(|v|{let mut v=v;while v*s<4.{v*=2.;}v});
- if fmt==0||fmt==4{return encode_bands(renderer,items,w,h,s,off,dpi,fmt,grid,theme)}
+ if fmt==PNG_FORMAT{return encode_bands(renderer,items,w,h,s,off,dpi,grid,theme)}
  let pix=renderer.render_with_grid_color(items,w,h,s,off,grid,None,theme.background,theme.grid).ok_or("Недостаточно памяти")?;let raw=pix.data();
  let d=DynamicImage::ImageRgba8(RgbaImage::from_raw(w,h,raw.to_vec()).ok_or("Повреждённые данные")?);let mut out=Cursor::new(Vec::new());
- if fmt==1{let rgb=d.to_rgb8();let mut enc=image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out,quality);enc.encode_image(&rgb).map_err(|e|e.to_string())?;}else{let f=match fmt{2=>ImageFormat::WebP,3=>ImageFormat::Bmp,_=>return Err("Неизвестный формат".into())};d.write_to(&mut out,f).map_err(|e|e.to_string())?}
- let mut data=out.into_inner();if fmt==1{if let Some(pos)=data.windows(5).position(|q|q==b"JFIF\0"){if data.len()>=pos+12{data[pos+7]=1;let a=(dpi.min(65535) as u16).to_be_bytes();data[pos+8..pos+10].copy_from_slice(&a);data[pos+10..pos+12].copy_from_slice(&a);}}else{let a=(dpi.min(65535) as u16).to_be_bytes();let seg=[0xff,0xe0,0,16,b'J',b'F',b'I',b'F',0,1,1,1,a[0],a[1],a[0],a[1],0,0];data.splice(2..2,seg);}}if fmt==3&&data.len()>46{let ppm=((dpi as f32/0.0254).round() as u32).to_le_bytes();data[38..42].copy_from_slice(&ppm);data[42..46].copy_from_slice(&ppm);}
- if fmt==2{webp_dpi(&mut data,w,h,dpi)?}Ok(data)
+ let rgb=d.to_rgb8();let mut enc=image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out,quality);enc.encode_image(&rgb).map_err(|e|e.to_string())?;
+ let mut data=out.into_inner();if let Some(pos)=data.windows(5).position(|q|q==b"JFIF\0"){if data.len()>=pos+12{data[pos+7]=1;let a=(dpi.min(65535) as u16).to_be_bytes();data[pos+8..pos+10].copy_from_slice(&a);data[pos+10..pos+12].copy_from_slice(&a);}}else{let a=(dpi.min(65535) as u16).to_be_bytes();let seg=[0xff,0xe0,0,16,b'J',b'F',b'I',b'F',0,1,1,1,a[0],a[1],a[0],a[1],0,0];data.splice(2..2,seg);}
+ Ok(data)
 }
-// Stream high-resolution PNG/TIFF in narrow overlapping strips; no page-size RGBA allocation.
+// Stream high-resolution PNG in narrow overlapping strips; no page-size RGBA allocation.
 // Limit the encoded in-memory preview itself as well as total work.
 #[derive(Default)]struct LimitedBuffer(Cursor<Vec<u8>>);
 impl Write for LimitedBuffer{fn write(&mut self,data:&[u8])->std::io::Result<usize>{if self.0.position().saturating_add(data.len() as u64)>MAX_FILE_BYTES{return Err(std::io::Error::other("Размер файла превышает безопасный предел 256 МБ. Выберите меньший размер или DPI."));}self.0.write(data)}fn flush(&mut self)->std::io::Result<()>{self.0.flush()}}
-impl Seek for LimitedBuffer{fn seek(&mut self,p:SeekFrom)->std::io::Result<u64>{let n=self.0.seek(p)?;if n>MAX_FILE_BYTES{Err(std::io::Error::other("Размер файла превышает 256 МБ."))}else{Ok(n)}}}
-fn encode_bands(renderer:&mut Renderer,items:&[Item],w:u32,h:u32,s:f32,off:P,dpi:u32,fmt:usize,grid:Option<f32>,theme:&ExportPalette)->Result<Vec<u8>,String>{
+fn encode_bands(renderer:&mut Renderer,items:&[Item],w:u32,h:u32,s:f32,off:P,dpi:u32,grid:Option<f32>,theme:&ExportPalette)->Result<Vec<u8>,String>{
  let rows=(4_000_000/w.max(1)).clamp(1,512);let mut out=LimitedBuffer::default();
  let mut band=|y:u32,n:u32,write:&mut dyn FnMut(&[u8])->Result<(),String>|->Result<(),String>{
   let start=y.saturating_sub(12);let end=(y+n+12).min(h);let pix=renderer.render_with_grid_color(items,w,end-start,s,P::new(off.x,off.y-start as f32),grid,None,theme.background,theme.grid).ok_or("Недостаточно памяти для полосы экспорта")?;
   let stride=w as usize*4;let a=(y-start)as usize*stride;write(&pix.data()[a..a+n as usize*stride])
  };
- if fmt==0{
-  {let mut e=png::Encoder::new(&mut out,w,h);e.set_color(png::ColorType::Rgba);e.set_depth(png::BitDepth::Eight);let ppm=(dpi as f32/0.0254).round() as u32;e.set_pixel_dims(Some(png::PixelDimensions{xppu:ppm,yppu:ppm,unit:png::Unit::Meter}));let mut writer=e.write_header().map_err(|e|e.to_string())?;
-   let mut stream=writer.stream_writer_with_size(64*1024).map_err(|e|e.to_string())?;for y in (0..h).step_by(rows as usize){band(y,rows.min(h-y),&mut|data|stream.write_all(data).map_err(|e|e.to_string()))?}stream.finish().map_err(|e|e.to_string())?;writer.finish().map_err(|e|e.to_string())?;
-  }
- }else{
-  {let mut enc=tiff::encoder::TiffEncoder::new(&mut out).map_err(|e|e.to_string())?;
-   let mut im=enc.new_image::<tiff::encoder::colortype::RGBA8>(w,h).map_err(|e|e.to_string())?;im.rows_per_strip(rows).map_err(|e|e.to_string())?;im.resolution(tiff::tags::ResolutionUnit::Inch,tiff::encoder::Rational{n:dpi,d:1});for y in (0..h).step_by(rows as usize){band(y,rows.min(h-y),&mut|data|im.write_strip(data).map_err(|e|e.to_string()))?}im.finish().map_err(|e|e.to_string())?;
-  }
+ {let mut e=png::Encoder::new(&mut out,w,h);e.set_color(png::ColorType::Rgba);e.set_depth(png::BitDepth::Eight);let ppm=(dpi as f32/0.0254).round() as u32;e.set_pixel_dims(Some(png::PixelDimensions{xppu:ppm,yppu:ppm,unit:png::Unit::Meter}));let mut writer=e.write_header().map_err(|e|e.to_string())?;
+  let mut stream=writer.stream_writer_with_size(64*1024).map_err(|e|e.to_string())?;for y in (0..h).step_by(rows as usize){band(y,rows.min(h-y),&mut|data|stream.write_all(data).map_err(|e|e.to_string()))?}stream.finish().map_err(|e|e.to_string())?;writer.finish().map_err(|e|e.to_string())?;
  }
  Ok(out.0.into_inner())
 }
-fn webp_dpi(data:&mut Vec<u8>,w:u32,h:u32,dpi:u32)->Result<(),String>{
- // WebP has no pHYs-like chunk. Store the requested print density using an EXIF TIFF IFD.
- if data.len()<20||&data[..4]!=b"RIFF"||&data[8..12]!=b"WEBP"{return Err("Некорректный WebP".into())}
- if &data[12..16]==b"VP8X"{data[20]|=8;}else{let mut x=vec![b'V',b'P',b'8',b'X',10,0,0,0,8,0,0,0];x.extend(&(w-1).to_le_bytes()[..3]);x.extend(&(h-1).to_le_bytes()[..3]);data.splice(12..12,x);}
- let mut exif=b"II*\0\x08\0\0\0".to_vec();exif.extend(3u16.to_le_bytes());
- for (tag,typ,count,value) in [(0x011au16,5u16,1u32,50u32),(0x011bu16,5,1,58),(0x0128u16,3,1,2)]{exif.extend(tag.to_le_bytes());exif.extend(typ.to_le_bytes());exif.extend(count.to_le_bytes());exif.extend(value.to_le_bytes());}
- exif.extend(0u32.to_le_bytes());for _ in 0..2{exif.extend(dpi.to_le_bytes());exif.extend(1u32.to_le_bytes());}
- data.extend(b"EXIF");data.extend((exif.len() as u32).to_le_bytes());data.extend(exif);if data.len()%2!=0{data.push(0)}let n=(data.len()-8) as u32;data[4..8].copy_from_slice(&n.to_le_bytes());Ok(())
-}
+
 struct PdfGrid{step:f32,x_origin:f32,y_origin:f32}
 fn pdf_artwork(renderer:&mut Renderer,items:&[Item],b:B,w:u32,h:u32,scale:f32,background:[u8;4])->Result<(Vec<u8>,Vec<u8>),String>{
  use flate2::{Compression,write::ZlibEncoder};

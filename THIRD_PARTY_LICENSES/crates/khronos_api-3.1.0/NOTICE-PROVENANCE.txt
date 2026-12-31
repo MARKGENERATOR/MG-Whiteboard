@@ -1,2 +1,0 @@
-Supplementary project license text obtained from: https://github.com/brendanzab/gl-rs/tree/f150967b1c44ae888e6676f93f639ebc82771bdc
-Registry package: https://crates.io/crates/khronos_api/3.1.0

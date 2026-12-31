@@ -1,12 +1,7 @@
 [package]
-name="mg-whiteboard"
-version="1.12.26"
+name="mg-whiteboard-rust"
+version="2.1.27"
 edition="2021"
-authors=["PLAV"]
-license="MIT"
-description="An infinite desktop whiteboard for drawing, notes and diagrams"
-repository="https://github.com/megaplav/MG-Whiteboard"
-readme="README.md"
 [dependencies]
 eframe={version="0.29.1",default-features=false,features=["default_fonts","glow","x11"]}
 egui={version="0.29.1",default-features=false,features=["default_fonts"]}
@@ -15,6 +10,7 @@ serde_json="1"
 base64="0.22"
 zip={version="2.4",default-features=false,features=["deflate"]}
 tiny-skia="0.11"
+resvg={version="0.44",default-features=false}
 image={version="0.25",default-features=false,features=["png","jpeg","gif","bmp","webp","tiff"]}
 fontdb="0.16"
 ab_glyph="0.2"
@@ -22,6 +18,11 @@ rfd={version="0.15",default-features=false}
 png="0.17"
 tiff="0.11"
 flate2="1"
+cpal="0.15.3"
+symphonia={version="0.5.4",default-features=false,features=["mp3","aac"]}
+ureq={version="2.12",default-features=false,features=["tls"]}
+ring="0.17.14"
+url="2.5.9"
 [profile.release]
 opt-level=2
 lto=false

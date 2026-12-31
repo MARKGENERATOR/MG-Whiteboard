@@ -19,7 +19,7 @@ fn main() {
         env!("CARGO_PKG_VERSION_MAJOR"),
         env!("CARGO_PKG_VERSION_MINOR"),
         env!("CARGO_PKG_VERSION_PATCH"),
-        "0",
+        "21",
     ];
     for part in version_parts {
         part.parse::<u16>().expect("version resource components must be u16");
@@ -57,7 +57,7 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "PLAV\0"
+            VALUE "CompanyName", "MARK GENERATOR\0"
             VALUE "FileDescription", "MG Whiteboard\0"
             VALUE "FileVersion", "{text_version}\0"
             VALUE "ProductName", "MG Whiteboard\0"
